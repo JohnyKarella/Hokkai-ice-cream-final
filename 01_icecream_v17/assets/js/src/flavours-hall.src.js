@@ -703,7 +703,10 @@ function resize() {
   if (rt) { const k = Math.min(1, 900 / w) * 0.75; rt.setSize(Math.round(w * k), Math.round(h * k)); }
   setMarks(); needsRender = true;
 }
-let resizeT; window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { resize(); fromScroll(); }, 120); });
+// (phones send "resize" when the address bar slides away: the stage keeps its size then, so nothing is rebuilt)
+const stageKey = () => section.clientWidth + 'x' + section.clientHeight + 'x' + window.devicePixelRatio;
+let resizeT, stageSize = stageKey(); window.addEventListener('resize', () => {
+  const s = stageKey(); if (s === stageSize) return; stageSize = s; clearTimeout(resizeT); resizeT = setTimeout(() => { resize(); fromScroll(); }, 120); });
 let last = performance.now(), running = true, looping = false, slow = 0, seen = 0;
 function loop(now) {
   if (!running || !built) { looping = false; return; }
