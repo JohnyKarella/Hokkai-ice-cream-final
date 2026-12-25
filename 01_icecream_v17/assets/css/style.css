@@ -9148,14 +9148,14 @@ body.menu-open .mnav__group .mnav__link {
 .shop__cone {
     position: absolute;
     bottom: -3px;
-    left: calc(var(--pad) + (100% - var(--pad) * 2) * var(--p, .08));
+    left: var(--pad);
     width: 36px;
     height: 50px;
-    transform: translateX(-50%) rotate(var(--tilt, 0deg));
+    transform: translateX(-50%);
     transform-origin: 50% 100%;
     pointer-events: none;
     filter: drop-shadow(0 4px 6px rgba(60, 30, 20, .18));
-    will-change: left, transform;
+    will-change: transform;
 }
 
 .shop__cone svg {
@@ -10859,4 +10859,162 @@ body[data-theme='ice'] .pfact__big.pfact__big--duo {
 /* flavour dropdown: a little room for the "Six Varieties" label next to the button */
 .drop {
     width: 360px;
+}
+
+
+/* =============================================================
+   v18 — steady scrolling on iPhone, iPad and Android
+============================================================= */
+
+
+/* "clip" cuts the sides off without turning the page into a scroll box of its own
+   (that made pinned sections let go behind an open pop-up) */
+
+@supports (overflow: clip) {
+    body {
+        overflow-x: clip;
+    }
+}
+
+
+/* sections out of sight rest (main.js adds .is-off), and so does the hidden loader */
+
+.is-off,
+.is-off::before,
+.is-off::after,
+.is-off *,
+.is-off *::before,
+.is-off *::after {
+    animation-play-state: paused !important;
+}
+
+.loader.is-hidden .loader__mark {
+    animation: none;
+}
+
+
+/* quick taps on + / − and the arrows never zoom the page */
+
+a,
+button,
+label,
+summary {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+
+/* the process film fills the screen even when the browser's address bar slides away.
+   --tb = the strip behind that bar: words and buttons stay above it */
+
+@supports (height: 100lvh) {
+    @media (hover: none) {
+        .pz__stage {
+            --tb: calc(100lvh - 100svh);
+            height: 100lvh;
+            padding-bottom: var(--tb);
+        }
+        .pz__intro,
+        .pz__card,
+        .pz__steps,
+        .pz__load {
+            margin-bottom: var(--tb);
+        }
+    }
+}
+
+@supports (height: 100dvh) {
+    @media (max-width: 860px) {
+        .panel {
+            height: 100dvh;
+            max-height: 100dvh;
+        }
+        .enq {
+            height: 100%;
+            max-height: 100%;
+        }
+    }
+}
+
+@media (hover: none) {
+    /* the pints: no 3D layers to redraw while the row moves; a swipe rolls freely, then takehome.js eases it onto a pint */
+    .shop__track {
+        scroll-snap-type: none;
+        -webkit-overflow-scrolling: touch;
+    }
+    .tcard {
+        transform: translateY(40px);
+    }
+    .shop--carousel.is-in .tcard,
+    .shop--carousel.is-in .tcard:hover {
+        transform: none;
+        box-shadow: 0 30px 50px -36px rgba(70, 40, 30, .55), inset 0 0 0 1px rgba(255, 255, 255, .6);
+    }
+    .tcard__link {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+    /* a finger leaves the "hover" look stuck on the last thing it touched: keep the resting look */
+    .tcard:hover .tcard__media img {
+        transform: scale(1.04);
+    }
+    .tcard__btn:hover,
+    .btn-scoop:hover,
+    .btn-scoop:hover .arr,
+    .pint__order:hover {
+        transform: none;
+    }
+    .shop__arrow:hover {
+        background: var(--glass);
+        color: var(--ink);
+        transform: none;
+    }
+    .shop__arrow:active {
+        background: var(--btn);
+        color: var(--btn-ink);
+    }
+    .scoopline:hover:not(.is-wobble) mark {
+        animation: none;
+    }
+    /* blurred glass is redrawn on every scrolled frame: a plain tint looks the same here */
+    .shop__arrow,
+    .pz__intro .label {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+    .shop__arrow {
+        background: rgba(255, 253, 247, .94);
+    }
+    /* the wave under the hero and over the footer keeps its shape; the colour waves on it still roll */
+    .hero,
+    .foot {
+        animation: none;
+    }
+    /* iPhone zooms the whole page into any field with letters under 16px */
+    .field input,
+    .field textarea {
+        font-size: 16px;
+    }
+}
+
+
+/* pints never grow taller than the screen on tablets and on phones held sideways */
+
+@media (max-width: 860px) {
+    .tcard {
+        flex-basis: min(72vw, 340px);
+    }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+    .tcard {
+        flex-basis: 250px;
+    }
+    .tcard__media {
+        aspect-ratio: 4 / 3;
+    }
+    .tcard__foot .price {
+        white-space: nowrap;
+    }
 }
