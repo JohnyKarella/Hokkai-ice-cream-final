@@ -14,6 +14,7 @@
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
   const ease = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const touch = window.matchMedia('(hover: none)').matches;
   const pad = (n) => String(n).padStart(2, '0');
   const pad3 = (n) => String(n).padStart(3, '0');
 
@@ -57,7 +58,8 @@
         im.decoding = 'async';
         const done = () => { this.ok[i] = 1; this.imgs[i] = im; this.done++; this.onProgress && this.onProgress(this.done / this.count); pump(); };
         // decode off the main thread before the frame is ever drawn — no stutter while scrolling
-        im.onload = () => (im.decode ? im.decode().then(done, done) : done());
+        // (phones: only the frames around the playhead are decoded, in warm(); all 477 at once would fill the memory)
+        im.onload = () => (!touch && im.decode ? im.decode().then(done, done) : done());
         im.onerror = () => { this.done++; pump(); };
         im.src = `${this.dir}/f${pad3(i + 1)}.webp`;
       };
@@ -139,6 +141,8 @@
     layout() {
       const vw = this.stage.clientWidth || window.innerWidth, vh = this.stage.clientHeight || window.innerHeight;
       this.vw = vw; this.vh = vh;
+      // phones: how much of the stage lies behind the browser's address bar (see --tb in style.css)
+      this.tb = parseFloat(getComputedStyle(this.stage).paddingBottom) || 0;
       this.mobile = vw <= 860;
       this.portrait = vh > vw;
       this.top = this.sec.getBoundingClientRect().top + window.scrollY;
@@ -157,9 +161,10 @@
       // the small 16:9 opening window in the middle, and how far it grows to fill the screen
       // (upright screens: a 3:4 window; phones on their side: words left, window right)
       this.side = !this.portrait && vh <= 520;
-      this.w0 = this.portrait ? Math.min(vw * 0.5, vh * 0.26 * 0.75) : Math.min(vw * (this.side ? 0.42 : 0.3), vh * (this.side ? 0.56 : 0.42) * 16 / 9);
+      this.w0 = this.portrait ? Math.min(vw * 0.5, (vh - this.tb) * 0.26 * 0.75) : Math.min(vw * (this.side ? 0.42 : 0.3), (vh - this.tb) * (this.side ? 0.56 : 0.42) * 16 / 9);
       this.h0 = this.portrait ? this.w0 * 4 / 3 : this.w0 * 9 / 16;
-      this.ox = this.side ? vw * 0.23 : 0; this.oy = this.side ? 22 : this.portrait && vh < 720 ? -26 : 0;
+      this.ox = this.side ? vw * 0.23 : 0; this.oy = this.side ? 22 : this.portrait && vh - this.tb < 720 ? -26 : 0;
+      this.oy -= this.tb / 2;
       this.cover = Math.max(vw / this.w0, vh / this.h0);
       this.floats.forEach((f, k) => {
         const F = (this.portrait ? FLOATS_P : FLOATS)[k], w = F.w * vw;
@@ -265,7 +270,7 @@
       this.zoom = 1.06 - 0.06 * e;
       this.floats.forEach((fl, k) => {
         const F = (this.portrait ? FLOATS_P : FLOATS)[k], m = 1 + F.m * e;
-        fl.style.transform = `translate(-50%,-50%) translate3d(${(F.x * this.vw * m).toFixed(1)}px,${(F.y * this.vh * m).toFixed(1)}px,0) scale(${m.toFixed(3)})`;
+        fl.style.transform = `translate(-50%,-50%) translate3d(${(F.x * this.vw * m).toFixed(1)}px,${(F.y * (this.vh - this.tb) * m - this.tb / 2 * (1 - e)).toFixed(1)}px,0) scale(${m.toFixed(3)})`;
         fl.style.opacity = (1 - smooth(0.4, 0.8, e)).toFixed(3);
       });
       const io = 1 - smooth(0.04, 0.4, e);
