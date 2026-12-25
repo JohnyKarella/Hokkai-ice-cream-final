@@ -76,8 +76,11 @@
   }
   collect();
   const vis = (el) => !el.closest('[hidden]');
+  // on touch screens the page is scrolled by the phone itself, a moment ahead of any script:
+  // headings and photos moved by script would tremble there, so they stay still
+  const touch = window.matchMedia('(hover: none)').matches;
   function parallax() {
-    if (reduce) return;
+    if (reduce || touch) return;
     const vh = window.innerHeight;
     for (const o of pxEls) {
       if (!vis(o.el)) continue;
