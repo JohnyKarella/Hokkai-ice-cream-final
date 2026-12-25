@@ -43,9 +43,9 @@
       // hero
       if (this.sy < vh * 1.2) {
         const h = clamp(this.sy / vh);
-        this.heroImg.style.transform = `translate3d(0, ${(h * 16).toFixed(2)}vh, 0) scale(${(1 + h * 0.06).toFixed(4)})`;
-        if (this.heroWord) this.heroWord.style.transform = `translate3d(0, ${(h * 8).toFixed(2)}vh, 0)`;
-        this.heroCopy.style.transform = `translate3d(0, ${(h * -9).toFixed(2)}vh, 0)`;
+        this.heroImg.style.transform = `translate3d(0, ${(h * 0.16 * vh).toFixed(1)}px, 0) scale(${(1 + h * 0.06).toFixed(4)})`;
+        if (this.heroWord) this.heroWord.style.transform = `translate3d(0, ${(h * 0.08 * vh).toFixed(1)}px, 0)`;
+        this.heroCopy.style.transform = `translate3d(0, ${(h * -0.09 * vh).toFixed(1)}px, 0)`;
         this.heroCopy.style.opacity = (1 - smooth(0.1, 0.6, h)).toFixed(3);
       }
 
