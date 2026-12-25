@@ -5,10 +5,14 @@
    only moves things.
    • The row slides on its own every few seconds while it is on screen,
      stops while you hover or touch it, and can be swiped or dragged.
+   • The slide is drawn here, frame by frame, so it has the same soft pace on
+     every browser (iPhone Safari's own "smooth" scroll snaps across in 0.2 s).
+     Speed: GLIDE below — bigger = slower.
    • Clicking the tag line or the button throws a handful of sprinkles.
 ============================================================= */
 (function () {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const GLIDE = 900;   // milliseconds to slide one pint along
   const COLORS = ['#eba99c', '#c9d19e', '#4a2e22', '#e3b04b', '#fffdf7', '#4f5026', '#f3cdc4'];
 
   /* sprinkles from a point on screen */
@@ -37,44 +41,83 @@
     const track = root.querySelector('[data-take-track]');
     const bar = root.querySelector('[data-take-bar]');
     const cone = root.querySelector('[data-take-cone]');   // the little cone riding the drag line
-    let coneX = 0, coneTilt = 0;
+    let coneX = 0, coneTilt = 0, lineW = 0, maxX = 0, shownX = -1;
     const cards = [...track.children];
     let step = 300, paused = false, visible = false, last = performance.now(), wait = 3600;
 
     function measure() {
       const c = cards[0], c2 = cards[1];
       step = c && c2 ? c2.offsetLeft - c.offsetLeft : (c ? c.offsetWidth : 300);
+      maxX = Math.max(0, track.scrollWidth - track.clientWidth);
+      lineW = bar ? bar.offsetWidth : 0;
+      shownX = -1;
     }
-    const max = () => track.scrollWidth - track.clientWidth;
+    const max = () => maxX;
     // where each pint sits when it is lined up at the left edge of the row
-    const padL = () => parseFloat(getComputedStyle(track).scrollPaddingLeft) || parseFloat(getComputedStyle(track).paddingLeft) || 0;
-    const posOf = (c) => track.scrollLeft + c.getBoundingClientRect().left - track.getBoundingClientRect().left - padL();
-    function current() {
+    const posOf = (c) => Math.min(max(), Math.max(0, c.offsetLeft - cards[0].offsetLeft));
+    function nearest(x) {
       let best = 0, bd = Infinity;
-      cards.forEach((c, i) => { const d = Math.abs(posOf(c) - track.scrollLeft); if (d < bd) { bd = d; best = i; } });
+      cards.forEach((c, i) => { const d = Math.abs(posOf(c) - x); if (d < bd) { bd = d; best = i; } });
       return best;
+    }
+    const current = () => nearest(glide ? glide.to : track.scrollLeft);
+
+    /* one soft slide. The row's own snapping is switched off while it moves (the two fight on iPhone)
+       and comes back once the pint is exactly in place */
+    let swipeFrom = 0, glide = null, touching = false, loose = false, movedAt = 0;
+    const snapOff = () => { track.style.scrollSnapType = 'none'; };
+    const snapOn = () => { track.style.scrollSnapType = ''; };
+    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    function slideTo(to) {
+      const from = track.scrollLeft, d = Math.abs(to - from);
+      snapOff(); loose = false;
+      if (reduce || d < 1) { track.scrollLeft = to; glide = null; snapOn(); return; }
+      glide = { from, to, t0: performance.now(), ms: GLIDE * Math.min(2.4, Math.max(0.55, Math.sqrt(d / Math.max(1, step)))) };
+    }
+    function runGlide(now) {
+      const t = Math.min(1, Math.max(0, (now - glide.t0) / glide.ms));
+      track.scrollLeft = glide.from + (glide.to - glide.from) * ease(t);
+      if (t === 1) { glide = null; snapOn(); last = now; }
     }
     function go(dir) {
       const m = max();
       let i = current() + dir;
       let to;
-      if (dir > 0 && track.scrollLeft >= m - 4) to = 0;          // after the last pint, glide back to the first
+      if (dir > 0 && (glide ? glide.to : track.scrollLeft) >= m - 4) to = 0;          // after the last pint, glide back to the first
       else if (i < 0) to = m;
-      else to = Math.min(m, Math.max(0, posOf(cards[Math.min(i, cards.length - 1)])));
-      track.scrollTo({ left: to, behavior: reduce ? 'auto' : 'smooth' });
+      else to = posOf(cards[Math.min(i, cards.length - 1)]);
+      slideTo(to);
       last = performance.now();
     }
     root.querySelector('[data-take-prev]')?.addEventListener('click', () => go(-1));
     root.querySelector('[data-take-next]')?.addEventListener('click', () => go(1));
 
     // pause while the visitor is looking at a pint
-    ['pointerenter', 'focusin', 'touchstart'].forEach((e) => track.addEventListener(e, () => (paused = true), { passive: true }));
-    ['pointerleave', 'focusout'].forEach((e) => track.addEventListener(e, () => { paused = false; last = performance.now(); }));
-    track.addEventListener('touchend', () => setTimeout(() => { paused = false; last = performance.now(); }, 2500), { passive: true });
+    // (a finger also sends pointerenter / pointerleave, so those two only count for a mouse)
+    const go1 = () => { paused = false; last = performance.now(); };
+    track.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') paused = true; });
+    track.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') go1(); });
+    track.addEventListener('focusin', () => (paused = true));
+    track.addEventListener('focusout', go1);
+    // a finger always wins: the slide stops where it is and the row follows the finger
+    track.addEventListener('touchstart', () => { touching = loose = true; glide = null; swipeFrom = track.scrollLeft; }, { passive: true });
+    const lift = (e) => { if (e.touches && e.touches.length) return; touching = false; last = movedAt = performance.now(); };
+    window.addEventListener('touchend', lift, { passive: true });
+    window.addEventListener('touchcancel', lift, { passive: true });
+    // where a swipe comes to rest: the next pint in the direction of the finger (a tiny nudge goes back)
+    function restPos() {
+      const x = track.scrollLeft, d = x - swipeFrom, ps = cards.map(posOf);
+      if (Math.abs(d) < 30) return posOf(cards[nearest(x)]);
+      const at = d > 0 ? ps.find((p) => p >= x - step * 0.2) : ps.filter((p) => p <= x + step * 0.2).pop();
+      return at === undefined ? (d > 0 ? max() : 0) : at;
+    }
+    // the row must not start sliding while a swipe is still rolling, or while the page itself is being scrolled
+    track.addEventListener('scroll', () => { if (!glide) last = movedAt = performance.now(); }, { passive: true });
+    window.addEventListener('scroll', () => { last = Math.max(last, performance.now() - wait + 1400); }, { passive: true });
 
     // drag with the mouse (touch already swipes natively)
     let down = null;
-    track.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; down = { x: e.clientX, s: track.scrollLeft, moved: false }; });
+    track.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; if (glide) glide = null; snapOff(); down = { x: e.clientX, s: track.scrollLeft, moved: false }; });
     window.addEventListener('pointermove', (e) => {
       if (!down) return;
       const dx = e.clientX - down.x;
@@ -84,7 +127,8 @@
     window.addEventListener('pointerup', () => {
       if (!down) return;
       const moved = down.moved; down = null; track.classList.remove('is-drag');
-      if (moved) { track.scrollTo({ left: Math.min(max(), Math.max(0, posOf(cards[current()]))), behavior: 'smooth' }); track.addEventListener('click', (e) => e.preventDefault(), { once: true, capture: true }); }
+      slideTo(posOf(cards[current()]));
+      if (moved) { track.addEventListener('click', (e) => e.preventDefault(), { once: true, capture: true }); }
     });
 
     // tilt a card toward the pointer
@@ -105,6 +149,13 @@
       if (e.isIntersecting) root.classList.add('is-in');
     }), { threshold: 0.2 }).observe(root);
     cards.forEach((c, i) => c.style.setProperty('--d', (i * 0.08).toFixed(2) + 's'));
+
+    // the photos arrive before the row does, so none of them pops in half-way through a swipe
+    let near = false;
+    new IntersectionObserver((es) => es.forEach((e) => {
+      near = e.isIntersecting;
+      if (near) { measure(); cards.forEach((c) => { const im = c.querySelector('img'); if (im && im.loading === 'lazy') im.loading = 'eager'; }); }
+    }), { rootMargin: '80% 0px' }).observe(root);
 
     const line = root.querySelector('[data-scoopline]');
     if (line) {
@@ -166,17 +217,23 @@
     return {
       measure,
       tick(now) {
-        const m = max();
-        if (bar) bar.style.transform = `scaleX(${m > 0 ? Math.max(0.08, track.scrollLeft / m) : 1})`;
-        if (cone) {
-          // sit at the end of the filled line, and lean the way the pints are moving
-          const p = m > 0 ? Math.max(0.08, Math.min(1, track.scrollLeft / m)) : 1;
-          const v = track.scrollLeft - coneX; coneX = track.scrollLeft;
-          coneTilt += (Math.max(-22, Math.min(22, v * 0.9)) - coneTilt) * 0.18;
-          cone.style.setProperty('--p', p.toFixed(4));
-          cone.style.setProperty('--tilt', coneTilt.toFixed(2) + 'deg');
+        if (!near) { if (glide) { track.scrollLeft = glide.to; glide = null; snapOn(); } return; }   // nothing to do off screen
+        if (glide) runGlide(now);
+        else if (loose && !touching && now - movedAt > 90) slideTo(restPos());   // the swipe has rolled out: ease onto a pint
+        const m = max(), x = track.scrollLeft;
+        if (x !== shownX || Math.abs(coneTilt) > 0.05) {
+          // the cone sits at the end of the filled line, and leans the way the pints are moving
+          const p = m > 0 ? Math.max(0.08, Math.min(1, x / m)) : 1;
+          if (bar) bar.style.transform = `scaleX(${p.toFixed(4)})`;
+          if (cone) {
+            const v = shownX < 0 ? 0 : x - coneX; coneX = x;
+            coneTilt += (Math.max(-22, Math.min(22, v * 0.9)) - coneTilt) * 0.18;
+            if (Math.abs(coneTilt) <= 0.05) coneTilt = 0;
+            cone.style.transform = `translate3d(${(p * lineW).toFixed(1)}px, 0, 0) translateX(-50%) rotate(${coneTilt.toFixed(2)}deg)`;
+          }
+          shownX = x;
         }
-        if (!reduce && visible && !paused && !down && now - last > wait) go(1);
+        if (!reduce && visible && !paused && !down && !touching && !loose && !glide && now - last > wait) go(1);
       },
     };
   };
