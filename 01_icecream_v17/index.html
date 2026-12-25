@@ -9,7 +9,28 @@
     <meta name="theme-color" content="#ff9fb2" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 -3 30 30'%3E%3Crect x='-3' y='-3' width='30' height='30' rx='9' fill='%23F6F1E4'/%3E%3Cg fill='none' stroke='%234F5026' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8.5' r='5'/%3E%3Cpath d='M7.6 11 12 21l4.4-10'/%3E%3C/g%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="assets/css/style.css?v=19" />
+    <!-- phones: one steady screen height. The browser's bar hides and shows while you scroll; without this,
+         everything sized by the screen height would change with it and the page would jump. Keep it above the CSS. -->
+    <script>
+      (function () {
+        var d = document.documentElement, n = navigator, w = 0;
+        if (!(/iPhone|iPad|iPod|Android/i.test(n.userAgent) || (/Mac/.test(n.platform) && n.maxTouchPoints > 1) || (window.matchMedia && matchMedia('(hover: none)').matches))) return;
+        function set() {
+          var t = document.createElement('div');
+          t.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:100vh;height:100svh;visibility:hidden;pointer-events:none';
+          d.appendChild(t); var h = t.offsetHeight || window.innerHeight;
+          t.style.height = '100lvh'; var big = t.offsetHeight || h; d.removeChild(t);
+          if (!h) return;
+          w = window.innerWidth;
+          d.style.setProperty('--vh', h / 100 + 'px');
+          d.style.setProperty('--bar', Math.max(120, big - h) + 'px');   /* room behind the bar for full-screen pictures */
+        }
+        set();
+        document.addEventListener('DOMContentLoaded', set);
+        window.addEventListener('resize', function () { if (window.innerWidth !== w) set(); });   /* only when the phone is turned */
+      })();
+    </script>
+    <link rel="stylesheet" href="assets/css/style.css?v=20" />
 </head>
 
 <body data-theme="ice" data-page="home">
@@ -1280,18 +1301,18 @@
         </article>
     </div>
 
-    <script src="assets/js/nav.js?v=19"></script>
-    <script src="assets/js/promise.js?v=19"></script>
-    <script src="assets/js/process-zoom.js?v=19"></script>
-    <script src="assets/js/hero.js?v=19"></script>
-    <script src="assets/js/footer.js?v=19"></script>
-    <script src="assets/js/sections.js?v=19"></script>
-    <script src="assets/js/takehome.js?v=19"></script>
-    <script src="assets/js/home.js?v=19"></script>
-    <script src="assets/js/highlight.js?v=19"></script>
-    <script src="assets/js/main.js?v=19"></script>
-    <script src="assets/js/enquiry.js?v=19"></script>
-    <script src="assets/js/ui.js?v=19"></script>
+    <script src="assets/js/nav.js?v=20"></script>
+    <script src="assets/js/promise.js?v=20"></script>
+    <script src="assets/js/process-zoom.js?v=20"></script>
+    <script src="assets/js/hero.js?v=20"></script>
+    <script src="assets/js/footer.js?v=20"></script>
+    <script src="assets/js/sections.js?v=20"></script>
+    <script src="assets/js/takehome.js?v=20"></script>
+    <script src="assets/js/home.js?v=20"></script>
+    <script src="assets/js/highlight.js?v=20"></script>
+    <script src="assets/js/main.js?v=20"></script>
+    <script src="assets/js/enquiry.js?v=20"></script>
+    <script src="assets/js/ui.js?v=20"></script>
 </body>
 
 </html>
