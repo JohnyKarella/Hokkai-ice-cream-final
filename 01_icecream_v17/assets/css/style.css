@@ -10937,11 +10937,7 @@ summary {
 }
 
 @media (hover: none) {
-    /* the pints: no 3D layers to redraw while the row moves; a swipe rolls freely, then takehome.js eases it onto a pint */
-    .shop__track {
-        scroll-snap-type: none;
-        -webkit-overflow-scrolling: touch;
-    }
+    /* the pints: no 3D layers to redraw while the row moves */
     .tcard {
         transform: translateY(40px);
     }
@@ -11016,5 +11012,50 @@ summary {
     }
     .tcard__foot .price {
         white-space: nowrap;
+    }
+}
+
+/* =============================================================
+   v19 — Take home: one motion for every browser (takehome.js adds .is-live).
+   Without JavaScript the row is still an ordinary swipeable list.
+============================================================= */
+
+.shop__track.is-live {
+    overflow: visible;
+    scroll-snap-type: none;
+    -webkit-user-select: none;
+    user-select: none;
+    will-change: transform;
+}
+
+
+/* up / down is always the page's own scroll, also when the finger starts on a photo or a button */
+
+.shop__track.is-live,
+.shop__track.is-live * {
+    touch-action: pan-y;
+    -webkit-user-drag: none;
+}
+
+
+/* each pint is its own ready-painted layer: moving the row, or putting a pint back in line, repaints nothing */
+
+.is-live .tcard {
+    will-change: transform;
+}
+
+
+/* no "lift" while the row is being dragged */
+
+.shop--carousel.is-in .is-drag .tcard {
+    transform: none;
+}
+
+
+/* very wide screens: pints wide enough to fill the circle */
+
+@media (min-width: 2200px) {
+    .tcard {
+        flex-basis: 15vw;
     }
 }
